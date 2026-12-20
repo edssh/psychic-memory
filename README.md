@@ -1,7 +1,5 @@
 # console-x — release artifacts
 
-Requires Git. Python and Go are not required.
-
 ## Install
 
 **Linux / macOS**
