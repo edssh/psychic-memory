@@ -1,4 +1,4 @@
-"""SpringExploit Console front-end.
+"""console-x front-end.
 
 Serves the static dashboard and proxies `/api/*` requests to the local Go
 engine so the browser only needs to talk to one origin.
@@ -22,7 +22,7 @@ FRONTEND_HOST = os.getenv("FRONTEND_HOST", "127.0.0.1")
 FRONTEND_PORT = int(os.getenv("FRONTEND_PORT", "8080"))
 
 app = FastAPI(
-    title="SpringExploit Console",
+    title="console-x",
     docs_url=None,
     redoc_url=None,
     openapi_url=None,

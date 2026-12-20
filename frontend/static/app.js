@@ -1,4 +1,4 @@
-/* SpringExploit Console — front-end app
+/* console-x — front-end app
    Vanilla JS single-page dashboard talking to the local Python BFF at /api. */
 
 'use strict';
@@ -1179,27 +1179,27 @@ async function renderRoute() {
     case 'new':
       view = createNewScanView(isCurrent);
       setCrumbs('/ new scan');
-      document.title = 'New scan · SpringExploit Console';
+      document.title = 'New scan · console-x';
       break;
     case 'runs':
       view = createRunsView(isCurrent);
       setCrumbs('/ runs');
-      document.title = 'Runs · SpringExploit Console';
+      document.title = 'Runs · console-x';
       break;
     case 'run':
       view = createRunDetailView(route.id, isCurrent);
       setCrumbs('/ runs / ' + route.id);
-      document.title = route.id + ' · SpringExploit Console';
+      document.title = route.id + ' · console-x';
       break;
     case 'modules':
       view = createModulesView(isCurrent);
       setCrumbs('/ modules');
-      document.title = 'Modules · SpringExploit Console';
+      document.title = 'Modules · console-x';
       break;
     default:
       view = createOverviewView(isCurrent);
       setCrumbs('/ overview');
-      document.title = 'SpringExploit Console';
+      document.title = 'console-x';
   }
 
   state.view = view;

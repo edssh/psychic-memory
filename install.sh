@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
-# One-line installer for SpringExploit Console from prebuilt release binaries.
+# One-line installer for console-x from prebuilt release binaries.
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/edssh/psychic-memory/main/install.sh | bash
 #
 # Optional environment overrides:
-#   ESCAVE_REPO      git clone URL (default: https://github.com/edssh/psychic-memory.git)
-#   ESCAVE_REF       git ref/branch to install (default: main)
-#   ESCAVE_HOME      install directory (default: ~/.local/share/escave)
-#   ESCAVE_BIN_DIR   launcher directory (default: ~/.local/bin)
-#   ESCAVE_SRC       use an existing local checkout instead of cloning
-#   ESCAVE_TOKEN     token for private GitHub repos
-#   GITHUB_TOKEN     fallback name for the GitHub token
-#   GH_TOKEN         fallback name for the GitHub token
+#   CONSOLE_X_REPO      git clone URL (default: https://github.com/edssh/psychic-memory.git)
+#   CONSOLE_X_REF       git ref/branch to install (default: main)
+#   CONSOLE_X_HOME      install directory (default: ~/.local/share/console-x)
+#   CONSOLE_X_BIN_DIR   launcher directory (default: ~/.local/bin)
+#   CONSOLE_X_SRC       use an existing local checkout instead of cloning
+#   CONSOLE_X_TOKEN     token for private GitHub repos
+#   GITHUB_TOKEN        fallback name for the GitHub token
+#   GH_TOKEN            fallback name for the GitHub token
 
 set -euo pipefail
 
-REPO_URL="${ESCAVE_REPO:-https://github.com/edssh/psychic-memory.git}"
-REF="${ESCAVE_REF:-main}"
-INSTALL_DIR="${ESCAVE_HOME:-$HOME/.local/share/escave}"
-BIN_DIR="${ESCAVE_BIN_DIR:-$HOME/.local/bin}"
-TOKEN="${ESCAVE_TOKEN:-${GITHUB_TOKEN:-${GH_TOKEN:-}}}"
+REPO_URL="${CONSOLE_X_REPO:-${ESCAVE_REPO:-https://github.com/edssh/psychic-memory.git}}"
+REF="${CONSOLE_X_REF:-${ESCAVE_REF:-main}}"
+INSTALL_DIR="${CONSOLE_X_HOME:-${ESCAVE_HOME:-$HOME/.local/share/console-x}}"
+BIN_DIR="${CONSOLE_X_BIN_DIR:-${ESCAVE_BIN_DIR:-$HOME/.local/bin}}"
+TOKEN="${CONSOLE_X_TOKEN:-${ESCAVE_TOKEN:-${GITHUB_TOKEN:-${GH_TOKEN:-}}}}"
 
-say() { printf '[escave] %s\n' "$*"; }
-die() { printf '[escave] ERROR: %s\n' "$*" >&2; exit 1; }
+say() { printf '[console-x] %s\n' "$*"; }
+die() { printf '[console-x] ERROR: %s\n' "$*" >&2; exit 1; }
 
 git_auth() {
   if [[ -n "$TOKEN" ]]; then
@@ -55,8 +55,9 @@ import sys
 raise SystemExit(0 if sys.version_info >= (3, 10) else 1)
 PY
 
-if [[ -n "${ESCAVE_SRC:-}" ]]; then
-  SRC="$ESCAVE_SRC"
+SRC_OVERRIDE="${CONSOLE_X_SRC:-${ESCAVE_SRC:-}}"
+if [[ -n "$SRC_OVERRIDE" ]]; then
+  SRC="$SRC_OVERRIDE"
 else
   REPO_DIR="$INSTALL_DIR"
   if [[ -d "$REPO_DIR/.git" ]]; then
@@ -88,7 +89,7 @@ fi
 
 say "Installing launcher into $BIN_DIR"
 mkdir -p "$BIN_DIR"
-LAUNCHER="$BIN_DIR/escave-console"
+LAUNCHER="$BIN_DIR/console-x"
 cat > "$LAUNCHER" <<EOF
 #!/usr/bin/env bash
 export PYTHON_BIN="$SRC/frontend/.venv/bin/python"
@@ -101,5 +102,5 @@ printf '\nStart the console with:\n  %s\n\n' "$LAUNCHER"
 printf 'Then open http://127.0.0.1:8080\n'
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
-  *) printf '\nAdd %s to your PATH to run it as "escave-console":\n  export PATH="%s:$PATH"\n' "$BIN_DIR" "$BIN_DIR" ;;
+  *) printf '\nAdd %s to your PATH to run it as "console-x":\n  export PATH="%s:$PATH"\n' "$BIN_DIR" "$BIN_DIR" ;;
 esac

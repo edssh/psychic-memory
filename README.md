@@ -1,6 +1,6 @@
-# SpringExploit Console — release artifacts
+# console-x — release artifacts
 
-Prebuilt engine binaries and the one-line installer for the SpringExploit Console.
+Prebuilt engine binaries and the one-line installer for console-x.
 
 ## Contents
 
@@ -42,15 +42,17 @@ export GITHUB_TOKEN="$(gh auth token)"; gh api repos/edssh/psychic-memory/conten
 Or from a local checkout:
 
 ```bash
-ESCAVE_SRC="$PWD/psychic-memory" bash psychic-memory/install.sh
+CONSOLE_X_SRC="$PWD/psychic-memory" bash psychic-memory/install.sh
 ```
 
-The installer detects OS/architecture, selects the matching `bin/encore-<os>-<arch>` binary, creates the Python virtualenv, and writes `~/.local/bin/escave-console`.
+The installer detects OS/architecture, selects the matching `bin/encore-<os>-<arch>` binary, creates the Python virtualenv, and writes `~/.local/bin/console-x`.
+
+Installer overrides: `CONSOLE_X_REPO`, `CONSOLE_X_REF`, `CONSOLE_X_HOME`, `CONSOLE_X_BIN_DIR`, `CONSOLE_X_SRC`, `CONSOLE_X_TOKEN`.
 
 ## Run
 
 ```bash
-escave-console
+console-x
 ```
 
 Open <http://127.0.0.1:8080>.
