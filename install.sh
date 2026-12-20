@@ -10,30 +10,16 @@
 #   CONSOLE_X_HOME      install directory (default: ~/.local/share/console-x)
 #   CONSOLE_X_BIN_DIR   launcher directory (default: ~/.local/bin)
 #   CONSOLE_X_SRC       use an existing local checkout instead of cloning
-#   CONSOLE_X_TOKEN     token for private GitHub repos
-#   GITHUB_TOKEN        fallback name for the GitHub token
-#   GH_TOKEN            fallback name for the GitHub token
 
 set -euo pipefail
 
-REPO_URL="${CONSOLE_X_REPO:-${ESCAVE_REPO:-https://github.com/edssh/psychic-memory.git}}"
-REF="${CONSOLE_X_REF:-${ESCAVE_REF:-main}}"
-INSTALL_DIR="${CONSOLE_X_HOME:-${ESCAVE_HOME:-$HOME/.local/share/console-x}}"
-BIN_DIR="${CONSOLE_X_BIN_DIR:-${ESCAVE_BIN_DIR:-$HOME/.local/bin}}"
-TOKEN="${CONSOLE_X_TOKEN:-${ESCAVE_TOKEN:-${GITHUB_TOKEN:-${GH_TOKEN:-}}}}"
+REPO_URL="${CONSOLE_X_REPO:-https://github.com/edssh/psychic-memory.git}"
+REF="${CONSOLE_X_REF:-main}"
+INSTALL_DIR="${CONSOLE_X_HOME:-$HOME/.local/share/console-x}"
+BIN_DIR="${CONSOLE_X_BIN_DIR:-$HOME/.local/bin}"
 
 say() { printf '[console-x] %s\n' "$*"; }
 die() { printf '[console-x] ERROR: %s\n' "$*" >&2; exit 1; }
-
-git_auth() {
-  if [[ -n "$TOKEN" ]]; then
-    local basic
-    basic="$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\r\n')"
-    git -c "http.extraHeader=Authorization: basic $basic" "$@"
-  else
-    git "$@"
-  fi
-}
 
 OS="$(uname -s)"
 case "$OS" in
@@ -55,19 +41,19 @@ import sys
 raise SystemExit(0 if sys.version_info >= (3, 10) else 1)
 PY
 
-SRC_OVERRIDE="${CONSOLE_X_SRC:-${ESCAVE_SRC:-}}"
+SRC_OVERRIDE="${CONSOLE_X_SRC:-}"
 if [[ -n "$SRC_OVERRIDE" ]]; then
   SRC="$SRC_OVERRIDE"
 else
   REPO_DIR="$INSTALL_DIR"
   if [[ -d "$REPO_DIR/.git" ]]; then
     say "Updating $REPO_DIR ($REF)"
-    git_auth -C "$REPO_DIR" fetch --depth 1 origin "$REF" || die "git fetch failed (private repo: export GITHUB_TOKEN)"
-    git_auth -C "$REPO_DIR" checkout -B "$REF" FETCH_HEAD || die "git checkout failed"
+    git -C "$REPO_DIR" fetch --depth 1 origin "$REF" || die "git fetch failed"
+    git -C "$REPO_DIR" checkout -B "$REF" FETCH_HEAD || die "git checkout failed"
   else
     say "Cloning $REPO_URL ($REF) into $REPO_DIR"
     mkdir -p "$(dirname "$REPO_DIR")"
-    git_auth clone --depth 1 --branch "$REF" "$REPO_URL" "$REPO_DIR" || die "git clone failed (private repo: export GITHUB_TOKEN)"
+    git clone --depth 1 --branch "$REF" "$REPO_URL" "$REPO_DIR" || die "git clone failed"
   fi
   SRC="$REPO_DIR"
 fi

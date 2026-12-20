@@ -5,20 +5,19 @@
 #
 # Optional environment overrides:
 #   CONSOLE_X_REPO, CONSOLE_X_REF, CONSOLE_X_HOME, CONSOLE_X_BIN_DIR,
-#   CONSOLE_X_SRC, CONSOLE_X_TOKEN / GITHUB_TOKEN / GH_TOKEN.
+#   CONSOLE_X_SRC.
 
 $ErrorActionPreference = 'Stop'
 
 function Say([string]$Message) { Write-Host "[console-x] $Message" }
 function Die([string]$Message) { throw "[console-x] ERROR: $Message" }
 
-$RepoUrl = if ($env:CONSOLE_X_REPO) { $env:CONSOLE_X_REPO } elseif ($env:ESCAVE_REPO) { $env:ESCAVE_REPO } else { 'https://github.com/edssh/psychic-memory.git' }
-$Ref = if ($env:CONSOLE_X_REF) { $env:CONSOLE_X_REF } elseif ($env:ESCAVE_REF) { $env:ESCAVE_REF } else { 'main' }
-$Token = if ($env:CONSOLE_X_TOKEN) { $env:CONSOLE_X_TOKEN } elseif ($env:ESCAVE_TOKEN) { $env:ESCAVE_TOKEN } elseif ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN } elseif ($env:GH_TOKEN) { $env:GH_TOKEN } else { '' }
+$RepoUrl = if ($env:CONSOLE_X_REPO) { $env:CONSOLE_X_REPO } else { 'https://github.com/edssh/psychic-memory.git' }
+$Ref = if ($env:CONSOLE_X_REF) { $env:CONSOLE_X_REF } else { 'main' }
 $LocalAppData = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $HOME 'AppData\Local' }
-$InstallDir = if ($env:CONSOLE_X_HOME) { $env:CONSOLE_X_HOME } elseif ($env:ESCAVE_HOME) { $env:ESCAVE_HOME } else { Join-Path $LocalAppData 'console-x' }
-$LauncherDir = if ($env:CONSOLE_X_BIN_DIR) { $env:CONSOLE_X_BIN_DIR } elseif ($env:ESCAVE_BIN_DIR) { $env:ESCAVE_BIN_DIR } else { Join-Path $InstallDir 'bin' }
-$SrcOverride = if ($env:CONSOLE_X_SRC) { $env:CONSOLE_X_SRC } elseif ($env:ESCAVE_SRC) { $env:ESCAVE_SRC } else { '' }
+$InstallDir = if ($env:CONSOLE_X_HOME) { $env:CONSOLE_X_HOME } else { Join-Path $LocalAppData 'console-x' }
+$LauncherDir = if ($env:CONSOLE_X_BIN_DIR) { $env:CONSOLE_X_BIN_DIR } else { Join-Path $InstallDir 'bin' }
+$SrcOverride = if ($env:CONSOLE_X_SRC) { $env:CONSOLE_X_SRC } else { '' }
 
 $ArchRaw = if ($env:PROCESSOR_ARCHITECTURE) { $env:PROCESSOR_ARCHITECTURE } else { '' }
 if (($ArchRaw -eq 'x86' -or -not $ArchRaw) -and $env:PROCESSOR_ARCHITEW6432) { $ArchRaw = $env:PROCESSOR_ARCHITEW6432 }
@@ -37,14 +36,9 @@ foreach ($cmd in @('git', 'python')) {
 & python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)"
 if ($LASTEXITCODE -ne 0) { Die 'Python 3.10+ is required.' }
 
-function Invoke-GitAuth([string[]]$GitArgs) {
-    if ($Token) {
-        $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$Token"))
-        & git -c "http.extraHeader=Authorization: basic $basic" @GitArgs
-    } else {
-        & git @GitArgs
-    }
-    if ($LASTEXITCODE -ne 0) { Die "git command failed (private repo: set GITHUB_TOKEN)" }
+function Invoke-Git([string[]]$GitArgs) {
+    & git @GitArgs
+    if ($LASTEXITCODE -ne 0) { Die 'git command failed' }
 }
 
 if ($SrcOverride) {
@@ -54,18 +48,15 @@ if ($SrcOverride) {
     $RepoDir = $InstallDir
     if (Test-Path (Join-Path $RepoDir '.git')) {
         Say "Updating $RepoDir ($Ref)"
-        Invoke-GitAuth @('-C', $RepoDir, 'fetch', '--depth', '1', 'origin', $Ref)
-        Invoke-GitAuth @('-C', $RepoDir, 'checkout', '-B', $Ref, 'FETCH_HEAD')
+        Invoke-Git @('-C', $RepoDir, 'fetch', '--depth', '1', 'origin', $Ref)
+        Invoke-Git @('-C', $RepoDir, 'checkout', '-B', $Ref, 'FETCH_HEAD')
     } else {
         Say "Cloning $RepoUrl ($Ref) into $RepoDir"
         $parent = Split-Path -Parent $RepoDir
         if ($parent) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
-        Invoke-GitAuth @('clone', '--depth', '1', '--branch', $Ref, $RepoUrl, $RepoDir)
+        Invoke-Git @('clone', '--depth', '1', '--branch', $Ref, $RepoUrl, $RepoDir)
     }
     $Src = $RepoDir
-    if (-not (Test-Path (Join-Path $Src 'frontend\app.py')) -and (Test-Path (Join-Path $Src 'example_1\frontend\app.py'))) {
-        $Src = Join-Path $Src 'example_1'
-    }
 }
 
 $Binary = Join-Path $Src "bin\encore-windows-$Arch.exe"
