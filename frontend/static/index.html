@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Local dashboard for the SpringExploit scanning engine.">
+  <title>SpringExploit Console</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#view">Skip to content</a>
+
+  <div class="app">
+    <aside class="rail">
+      <a class="brand" href="#/overview" aria-label="SpringExploit Console home">
+        <svg class="brand-coil" viewBox="0 0 60 32" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <ellipse cx="11" cy="16" rx="8.5" ry="12.5" transform="rotate(-18 11 16)"/>
+            <ellipse cx="23" cy="16" rx="8.5" ry="12.5" transform="rotate(-18 23 16)"/>
+            <ellipse cx="35" cy="16" rx="8.5" ry="12.5" transform="rotate(-18 35 16)"/>
+            <ellipse cx="47" cy="16" rx="8.5" ry="12.5" transform="rotate(-18 47 16)"/>
+          </g>
+        </svg>
+        <span class="brand-text">
+          <strong>SpringExploit</strong>
+          <span>Console</span>
+        </span>
+      </a>
+
+      <nav class="nav" aria-label="Primary navigation">
+        <a class="nav-link" href="#/overview" data-nav="overview"><span class="nav-dot"></span>Overview</a>
+        <a class="nav-link" href="#/new" data-nav="new"><span class="nav-dot"></span>New scan</a>
+        <a class="nav-link" href="#/runs" data-nav="runs"><span class="nav-dot"></span>Runs</a>
+        <a class="nav-link" href="#/modules" data-nav="modules"><span class="nav-dot"></span>Modules</a>
+      </nav>
+
+      <div class="rail-foot">
+        <div class="engine-state" id="engine-state" data-state="checking">
+          <span class="pulse-dot"></span>
+          <span id="engine-label">Connecting to engine</span>
+        </div>
+        <p class="rail-note">Local console · 127.0.0.1<br>Authorized testing only</p>
+      </div>
+    </aside>
+
+    <div class="stage">
+      <header class="topbar">
+        <div class="crumbs" id="crumbs">/ overview</div>
+        <div class="topbar-right">
+          <span class="clock" id="clock" aria-hidden="true">--:--:--</span>
+          <a class="btn btn-small btn-signal" href="#/new">New scan</a>
+        </div>
+      </header>
+      <main class="view" id="view" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
