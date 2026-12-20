@@ -73,7 +73,12 @@ chmod +x "$LAUNCHER"
 
 say "Installed successfully."
 printf '\nStart the console with:\n  %s\n\n' "$LAUNCHER"
-printf 'Engine API: http://127.0.0.1:8081\n'
+printf 'Default run (no arguments): starts the engine API and runs all embedded labs in sequence.\n'
+printf '  console-x              # API + lab all (binary-parser -> vite -> node-json-parse)\n'
+printf '  console-x serve        # API server only, stays listening\n'
+printf '  console-x lab all      # same as default\n'
+printf '  console-x lab check    # show Node/lab prerequisites\n'
+printf '\nEngine API: http://127.0.0.1:8081\n'
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
   *) printf '\nAdd %s to your PATH to run it as "console-x":\n  export PATH="%s:$PATH"\n' "$BIN_DIR" "$BIN_DIR" ;;

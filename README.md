@@ -22,6 +22,17 @@ Start the console:
 console-x
 ```
 
+Default run starts the engine API and runs all embedded labs in sequence
+(`binary-parser` → `vite` → `node-json-parse`). Other commands:
+
+```bash
+console-x serve          # API server only, stays listening
+console-x lab all        # same as the default
+console-x lab check      # show Node/lab prerequisites
+console-x lab list       # list embedded labs
+console-x lab <name>     # run a single embedded lab with auto-scan
+```
+
 ## Uninstall
 
 **Linux / macOS**
