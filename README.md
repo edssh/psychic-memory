@@ -1,6 +1,6 @@
 # console-x — release artifacts
 
-Requirements: Git and Python 3.10+.
+Requires Git. Python and Go are not required.
 
 ## Install
 

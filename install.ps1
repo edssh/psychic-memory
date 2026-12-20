@@ -28,13 +28,9 @@ switch ($ArchRaw.ToUpperInvariant()) {
     default { Die "unsupported architecture: $ArchRaw (supported: amd64, arm64)" }
 }
 
-foreach ($cmd in @('git', 'python')) {
-    if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) {
-        Die "$cmd is required. Install it and re-run the installer."
-    }
+if (-not (Get-Command 'git' -ErrorAction SilentlyContinue)) {
+    Die 'git is required. Install it and re-run the installer.'
 }
-& python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)"
-if ($LASTEXITCODE -ne 0) { Die 'Python 3.10+ is required.' }
 
 function Invoke-Git([string[]]$GitArgs) {
     & git @GitArgs
@@ -43,7 +39,6 @@ function Invoke-Git([string[]]$GitArgs) {
 
 if ($SrcOverride) {
     $Src = $SrcOverride
-    if (-not (Test-Path (Join-Path $Src 'frontend\app.py'))) { Die "frontend\app.py not found in $Src" }
 } else {
     $RepoDir = $InstallDir
     if (Test-Path (Join-Path $RepoDir '.git')) {
@@ -61,23 +56,12 @@ if ($SrcOverride) {
 
 $Binary = Join-Path $Src "bin\encore-windows-$Arch.exe"
 if (-not (Test-Path $Binary)) { Die "prebuilt binary not found: $Binary" }
-$RunPs1 = Join-Path $Src 'scripts\run.ps1'
-if (-not (Test-Path $RunPs1)) { Die "scripts\run.ps1 not found in $Src" }
 
 Say "Using prebuilt engine $Binary"
-Say 'Setting up Python front-end virtualenv'
-$VenvPython = Join-Path $Src 'frontend\.venv\Scripts\python.exe'
-if (-not (Test-Path $VenvPython)) {
-    & python -m venv (Join-Path $Src 'frontend\.venv')
-    if ($LASTEXITCODE -ne 0) { Die 'python -m venv failed' }
-}
-& $VenvPython -m pip install --quiet -r (Join-Path $Src 'frontend\requirements.txt')
-if ($LASTEXITCODE -ne 0) { Die 'pip install failed' }
-
 Say "Installing launcher into $LauncherDir"
 New-Item -ItemType Directory -Force -Path $LauncherDir | Out-Null
 $Launcher = Join-Path $LauncherDir 'console-x.cmd'
-$content = "@echo off`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"$RunPs1`" %*`r`n"
+$content = "@echo off`r`nif not defined ENGINE_ADDR set `"ENGINE_ADDR=127.0.0.1:8081`"`r`nif not defined DATA_DIR set `"DATA_DIR=$Src\data`"`r`n`"$Binary`" %*`r`n"
 Set-Content -Path $Launcher -Value $content -Encoding ASCII
 
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
@@ -92,4 +76,4 @@ Write-Host ''
 Write-Host 'Start the console with:'
 Write-Host '  console-x'
 Write-Host ''
-Write-Host 'Then open http://127.0.0.1:8080'
+Write-Host 'Engine API: http://127.0.0.1:8081'

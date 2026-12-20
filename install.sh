@@ -35,11 +35,6 @@ case "$ARCH" in
 esac
 
 command -v git >/dev/null 2>&1 || die "git is required"
-command -v python3 >/dev/null 2>&1 || die "Python 3.10+ is required (https://www.python.org/downloads/)"
-python3 - <<'PY' || die "Python 3.10+ is required"
-import sys
-raise SystemExit(0 if sys.version_info >= (3, 10) else 1)
-PY
 
 SRC_OVERRIDE="${CONSOLE_X_SRC:-}"
 if [[ -n "$SRC_OVERRIDE" ]]; then
@@ -58,34 +53,27 @@ else
   SRC="$REPO_DIR"
 fi
 
-[[ -f "$SRC/frontend/app.py" ]] || die "frontend/app.py not found in $SRC"
-[[ -f "$SRC/scripts/run.sh" ]] || die "scripts/run.sh not found in $SRC"
-
 BINARY="$SRC/bin/encore-${PLATFORM}-${GOARCH}"
 [[ -f "$BINARY" ]] || die "prebuilt binary not found: $BINARY"
-chmod +x "$BINARY" "$SRC/scripts/run.sh"
+chmod +x "$BINARY"
 
 say "Using prebuilt engine $BINARY"
-
-say "Setting up Python front-end virtualenv"
-if [[ ! -x "$SRC/frontend/.venv/bin/python" ]]; then
-  python3 -m venv "$SRC/frontend/.venv" || die "python3 venv creation failed (on Debian/Ubuntu install python3-venv)"
-fi
-"$SRC/frontend/.venv/bin/python" -m pip install --quiet -r "$SRC/frontend/requirements.txt" || die "pip install failed"
 
 say "Installing launcher into $BIN_DIR"
 mkdir -p "$BIN_DIR"
 LAUNCHER="$BIN_DIR/console-x"
 cat > "$LAUNCHER" <<EOF
 #!/usr/bin/env bash
-export PYTHON_BIN="$SRC/frontend/.venv/bin/python"
-exec "$SRC/scripts/run.sh" "\$@"
+# console-x root: $SRC
+export ENGINE_ADDR="\${ENGINE_ADDR:-127.0.0.1:8081}"
+export DATA_DIR="\${DATA_DIR:-$SRC/data}"
+exec "$BINARY" "\$@"
 EOF
 chmod +x "$LAUNCHER"
 
 say "Installed successfully."
 printf '\nStart the console with:\n  %s\n\n' "$LAUNCHER"
-printf 'Then open http://127.0.0.1:8080\n'
+printf 'Engine API: http://127.0.0.1:8081\n'
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
   *) printf '\nAdd %s to your PATH to run it as "console-x":\n  export PATH="%s:$PATH"\n' "$BIN_DIR" "$BIN_DIR" ;;
