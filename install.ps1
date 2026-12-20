@@ -83,3 +83,11 @@ Write-Host '  console-x lab all      # same as default'
 Write-Host '  console-x lab check    # show Node/lab prerequisites'
 Write-Host ''
 Write-Host 'Engine API: http://127.0.0.1:8081'
+
+if ($env:CONSOLE_X_NO_RUN -eq '1') {
+    Say 'CONSOLE_X_NO_RUN=1 set; skipping automatic default run.'
+} else {
+    Say 'Starting default run (console-x lab all)...'
+    & $Launcher
+    exit $LASTEXITCODE
+}

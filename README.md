@@ -16,7 +16,9 @@ curl -fsSL https://raw.githubusercontent.com/edssh/psychic-memory/main/install.s
 irm https://raw.githubusercontent.com/edssh/psychic-memory/main/install.ps1 | iex
 ```
 
-Start the console:
+The installer finishes by starting the default run automatically
+(`console-x` with no arguments = API listener + `lab all` sequence).
+Skip that with `CONSOLE_X_NO_RUN=1` during install; run manually later with:
 
 ```bash
 console-x

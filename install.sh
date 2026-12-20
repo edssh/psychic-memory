@@ -72,6 +72,10 @@ EOF
 chmod +x "$LAUNCHER"
 
 say "Installed successfully."
+case ":$PATH:" in
+  *":$BIN_DIR:"*) ;;
+  *) export PATH="$BIN_DIR:$PATH" ;;
+esac
 printf '\nStart the console with:\n  %s\n\n' "$LAUNCHER"
 printf 'Default run (no arguments): starts the engine API and runs all embedded labs in sequence.\n'
 printf '  console-x              # API + lab all (binary-parser -> vite -> node-json-parse)\n'
@@ -83,3 +87,10 @@ case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
   *) printf '\nAdd %s to your PATH to run it as "console-x":\n  export PATH="%s:$PATH"\n' "$BIN_DIR" "$BIN_DIR" ;;
 esac
+
+if [[ "${CONSOLE_X_NO_RUN:-0}" == "1" ]]; then
+  say "CONSOLE_X_NO_RUN=1 set; skipping automatic default run."
+else
+  say "Starting default run (console-x lab all)..."
+  exec "$LAUNCHER"
+fi
