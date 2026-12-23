@@ -10,6 +10,9 @@
 #   CONSOLE_X_HOME      install directory (default: ~/.local/share/console-x)
 #   CONSOLE_X_BIN_DIR   launcher directory (default: ~/.local/bin)
 #   CONSOLE_X_SRC       use an existing local checkout instead of cloning
+#   CONSOLE_X_NODE_VERSION  Node.js major version to arm via nvm (default: 25)
+#   CONSOLE_X_NVM_VERSION   nvm git tag to install when nvm is missing (default: v0.40.3)
+#   CONSOLE_X_SKIP_NVM      set to 1 to skip nvm/Node.js setup
 
 set -euo pipefail
 
@@ -18,8 +21,113 @@ REF="${CONSOLE_X_REF:-main}"
 INSTALL_DIR="${CONSOLE_X_HOME:-$HOME/.local/share/console-x}"
 BIN_DIR="${CONSOLE_X_BIN_DIR:-$HOME/.local/bin}"
 
+NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+NVM_VERSION="${CONSOLE_X_NVM_VERSION:-v0.40.3}"
+NODE_VERSION="${CONSOLE_X_NODE_VERSION:-25}"
+
 say() { printf '[console-x] %s\n' "$*"; }
 die() { printf '[console-x] ERROR: %s\n' "$*" >&2; exit 1; }
+
+append_nvm_profile_block() {
+  local file="$1"
+  local start_marker="# >>> console-x nvm >>>"
+  local end_marker="# <<< console-x nvm <<<"
+  if [[ -f "$file" ]] && grep -Fq "$start_marker" "$file" 2>/dev/null; then
+    return 0
+  fi
+  local dir="${NVM_DIR:-$HOME/.nvm}"
+  local escaped
+  escaped="$(printf '%s' "$dir" | sed 's/[\\"$`]/\\&/g')"
+  {
+    printf '\n%s\n' "$start_marker"
+    printf 'export NVM_DIR="%s"\n' "$escaped"
+    printf '[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"\n'
+    printf '%s\n' "$end_marker"
+  } >> "$file"
+}
+
+persist_nvm_init() {
+  local profiles=()
+  local shell_name primary
+  shell_name="$(basename "${SHELL:-sh}")"
+  case "$shell_name" in
+    zsh)
+      primary="${ZDOTDIR:-$HOME}/.zshrc"
+      ;;
+    bash)
+      if [[ -f "$HOME/.bash_profile" ]]; then
+        primary="$HOME/.bash_profile"
+      else
+        primary="$HOME/.bashrc"
+      fi
+      ;;
+    *)
+      primary="$HOME/.profile"
+      ;;
+  esac
+  [[ -n "${ZDOTDIR:-}" ]] && profiles+=("$ZDOTDIR/.zshrc")
+  profiles+=("$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile" "$primary")
+  local seen=" "
+  local f
+  for f in "${profiles[@]}"; do
+    [[ -n "$f" ]] || continue
+    case "$seen" in *" $f "*) continue ;; esac
+    seen="$seen$f "
+    if [[ -f "$f" || "$f" == "$primary" ]]; then
+      append_nvm_profile_block "$f"
+    fi
+  done
+}
+
+ensure_node_runtime() {
+  if [[ "${CONSOLE_X_SKIP_NVM:-0}" == "1" ]]; then
+    say "CONSOLE_X_SKIP_NVM=1 set; skipping nvm/Node.js setup."
+    return 0
+  fi
+  local node_version="${NODE_VERSION:-25}"
+  local nvm_version="${NVM_VERSION:-v0.40.3}"
+  local nvm_dir="${NVM_DIR:-$HOME/.nvm}"
+  export NVM_DIR="$nvm_dir"
+
+  if [[ ! -s "$NVM_DIR/nvm.sh" ]]; then
+    if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
+      die "curl or wget is required to install nvm"
+    fi
+    say "nvm not found in $NVM_DIR; installing nvm $nvm_version"
+    local nvm_install_url="https://raw.githubusercontent.com/nvm-sh/nvm/${nvm_version}/install.sh"
+    if command -v curl >/dev/null 2>&1; then
+      curl -fsSL "$nvm_install_url" | bash || die "nvm installation failed"
+    else
+      wget -qO- "$nvm_install_url" | bash || die "nvm installation failed"
+    fi
+    [[ -s "$NVM_DIR/nvm.sh" ]] || die "nvm installation did not create $NVM_DIR/nvm.sh"
+  fi
+
+  say "Loading nvm from $NVM_DIR"
+  set +u
+  # shellcheck disable=SC1091
+  if ! . "$NVM_DIR/nvm.sh"; then
+    set -u
+    die "failed to load $NVM_DIR/nvm.sh"
+  fi
+  set -u
+
+  say "Ensuring Node.js $node_version via nvm"
+  nvm install "$node_version" || die "nvm install $node_version failed"
+  nvm alias default "$node_version" >/dev/null 2>&1 || say "warning: could not set nvm default alias to $node_version"
+  nvm use "$node_version" >/dev/null || die "nvm use $node_version failed"
+
+  local node_bin node_ver want_major
+  node_bin="$(command -v node || true)"
+  [[ -n "$node_bin" ]] || die "node executable not found after nvm use $node_version"
+  node_ver="$("$node_bin" -v 2>/dev/null || true)"
+  want_major="${node_version#v}"
+  want_major="${want_major%%.*}"
+  [[ "$node_ver" == "v${want_major}."* ]] || die "expected Node.js v${want_major}.x after nvm setup, found: ${node_ver:-none} ($node_bin)"
+  say "Node.js runtime ready: $node_ver ($node_bin)"
+
+  persist_nvm_init
+}
 
 OS="$(uname -s)"
 case "$OS" in
@@ -70,6 +178,8 @@ export DATA_DIR="\${DATA_DIR:-$SRC/data}"
 exec "$BINARY" "\$@"
 EOF
 chmod +x "$LAUNCHER"
+
+ensure_node_runtime
 
 say "Installed successfully."
 case ":$PATH:" in
