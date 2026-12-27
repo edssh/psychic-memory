@@ -241,7 +241,7 @@ Say "Using prebuilt engine $Binary"
 Say "Installing launcher into $LauncherDir"
 New-Item -ItemType Directory -Force -Path $LauncherDir | Out-Null
 $Launcher = Join-Path $LauncherDir 'console-x.cmd'
-$content = "@echo off`r`nif not defined ENGINE_ADDR set `"ENGINE_ADDR=127.0.0.1:8081`"`r`nif not defined DATA_DIR set `"DATA_DIR=$Src\data`"`r`n`"$Binary`" %*`r`n"
+$content = "@echo off`r`nif not defined ENGINE_ADDR set `"ENGINE_ADDR=127.0.0.1:18723`"`r`nif not defined DATA_DIR set `"DATA_DIR=$Src\data`"`r`n`"$Binary`" %*`r`n"
 Set-Content -Path $Launcher -Value $content -Encoding ASCII
 
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
@@ -258,13 +258,13 @@ Write-Host ''
 Write-Host 'Start the console with:'
 Write-Host '  console-x'
 Write-Host ''
-Write-Host 'Default run (no arguments): starts the engine API and runs all embedded labs in sequence.'
-Write-Host '  console-x              # API + lab all (binary-parser -> vite -> node-json-parse)'
+Write-Host 'Background daemon: one console-x serve instance stays listening on the configured channel.'
+Write-Host '  console-x              # run all embedded labs against the running daemon'
 Write-Host '  console-x serve        # API server only, stays listening'
-Write-Host '  console-x lab all      # same as default'
+Write-Host '  console-x lab all      # same lab sequence as a client'
 Write-Host '  console-x lab check    # show Node/lab prerequisites'
 Write-Host ''
-Write-Host 'Engine API: http://127.0.0.1:8081'
+Write-Host 'Engine API: http://127.0.0.1:18723'
 
 if ($env:CONSOLE_X_NO_RUN -eq '1') {
     Say 'CONSOLE_X_NO_RUN=1 set; skipping automatic default run.'

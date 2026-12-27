@@ -29,11 +29,19 @@ if [[ -f "$LAUNCHER" ]]; then
 fi
 
 say "Stopping running console-x processes"
+if [[ -x "$LAUNCHER" ]]; then
+  "$LAUNCHER" stop >/dev/null 2>&1 || true
+  sleep 0.5
+fi
 for root in "$INSTALL_DIR" ${LAUNCHER_SRC:+"$LAUNCHER_SRC"}; do
   [[ -n "$root" ]] || continue
   pkill -TERM -f "$root/bin/encore-" 2>/dev/null || true
 done
 sleep 1
+for root in "$INSTALL_DIR" ${LAUNCHER_SRC:+"$LAUNCHER_SRC"}; do
+  [[ -n "$root" ]] || continue
+  pkill -KILL -f "$root/bin/encore-" 2>/dev/null || true
+done
 
 if [[ -e "$LAUNCHER" || -L "$LAUNCHER" ]]; then
   rm -f -- "$LAUNCHER"

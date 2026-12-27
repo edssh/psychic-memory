@@ -24,9 +24,100 @@ BIN_DIR="${CONSOLE_X_BIN_DIR:-$HOME/.local/bin}"
 NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 NVM_VERSION="${CONSOLE_X_NVM_VERSION:-v0.40.3}"
 NODE_VERSION="${CONSOLE_X_NODE_VERSION:-25}"
+CHANNEL="${CONSOLE_X_CHANNEL:-18723}"
+ENGINE_ADDR_DEFAULT="127.0.0.1:${CHANNEL}"
+INSTALL_LOCK_DIR="$INSTALL_DIR/.console-x.install.lock"
 
 say() { printf '[console-x] %s\n' "$*"; }
 die() { printf '[console-x] ERROR: %s\n' "$*" >&2; exit 1; }
+
+binary_version() {
+  local bin="$1"
+  "$bin" --version 2>/dev/null | sed -nE 's/^console-x v?([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | head -n 1
+}
+
+health_json() {
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsS --max-time 1 "http://127.0.0.1:${CHANNEL}/api/health" 2>/dev/null || true
+  elif command -v wget >/dev/null 2>&1; then
+    wget -qO- --timeout=1 "http://127.0.0.1:${CHANNEL}/api/health" 2>/dev/null || true
+  fi
+}
+
+health_version() {
+  health_json | sed -n 's/.*"version":"\([^"]*\)".*/\1/p' | head -n 1
+}
+
+acquire_install_lock() {
+  mkdir -p "$INSTALL_DIR"
+  local waited=0 owner=""
+  while ! mkdir "$INSTALL_LOCK_DIR" 2>/dev/null; do
+    if [[ -f "$INSTALL_LOCK_DIR/pid" ]]; then
+      owner="$(cat "$INSTALL_LOCK_DIR/pid" 2>/dev/null || true)"
+      if [[ -n "$owner" ]] && ! kill -0 "$owner" 2>/dev/null; then
+        rm -rf "$INSTALL_LOCK_DIR"
+        continue
+      fi
+    fi
+    waited=$((waited + 1))
+    if (( waited >= 120 )); then
+      die "another console-x install is in progress"
+    fi
+    sleep 0.5
+  done
+  printf '%s\n' "$$" > "$INSTALL_LOCK_DIR/pid"
+  chmod 700 "$INSTALL_LOCK_DIR" 2>/dev/null || true
+  trap 'rm -rf "$INSTALL_LOCK_DIR"' EXIT
+}
+
+stop_legacy_console() {
+  local root="$1"
+  [[ -f "$root/.console-x.lock" ]] && return 0
+  pkill -TERM -f "$root/bin/encore-" 2>/dev/null || true
+  local i
+  for i in 1 2 3 4 5; do
+    pgrep -f "$root/bin/encore-" >/dev/null 2>&1 || return 0
+    sleep 0.2
+  done
+  pkill -KILL -f "$root/bin/encore-" 2>/dev/null || true
+}
+
+start_console_daemon() {
+  local src="$1" binary="$2"
+  mkdir -p "$src/data"
+  local target running log i
+  target="$(binary_version "$binary" || true)"
+  running="$(health_version || true)"
+  if [[ -n "$target" && -n "$running" && "$target" == "$running" ]]; then
+    say "console-x v$running is already running on channel $CHANNEL."
+    return 0
+  fi
+  if [[ -z "$running" && ! -f "$src/.console-x.lock" ]]; then
+    stop_legacy_console "$src"
+  fi
+  log="$src/data/console.log"
+  say "Starting console-x daemon on channel $CHANNEL"
+  (
+    export ENGINE_ADDR="${ENGINE_ADDR:-$ENGINE_ADDR_DEFAULT}"
+    export DATA_DIR="${DATA_DIR:-$src/data}"
+    export ESCAVE_LOG_FILE="${ESCAVE_LOG_FILE:-$log}"
+    if command -v nohup >/dev/null 2>&1; then
+      nohup "$binary" serve --replace >/dev/null 2>&1 &
+    else
+      "$binary" serve --replace >/dev/null 2>&1 &
+    fi
+  )
+  for ((i = 0; i < 100; i++)); do
+    running="$(health_version || true)"
+    if [[ -n "$running" && ( -z "$target" || "$running" == "$target" ) ]]; then
+      say "Console console-x v$running running in background (channel $CHANNEL)."
+      return 0
+    fi
+    sleep 0.2
+  done
+  say "warning: console-x daemon did not become healthy within 20s; see $log"
+  return 0
+}
 
 append_nvm_profile_block() {
   local file="$1"
@@ -129,6 +220,8 @@ ensure_node_runtime() {
   persist_nvm_init
 }
 
+acquire_install_lock
+
 OS="$(uname -s)"
 case "$OS" in
   Linux)  PLATFORM="linux" ;;
@@ -173,7 +266,7 @@ LAUNCHER="$BIN_DIR/console-x"
 cat > "$LAUNCHER" <<EOF
 #!/usr/bin/env bash
 # console-x root: $SRC
-export ENGINE_ADDR="\${ENGINE_ADDR:-127.0.0.1:8081}"
+export ENGINE_ADDR="\${ENGINE_ADDR:-$ENGINE_ADDR_DEFAULT}"
 export DATA_DIR="\${DATA_DIR:-$SRC/data}"
 exec "$BINARY" "\$@"
 EOF
@@ -187,20 +280,19 @@ case ":$PATH:" in
   *) export PATH="$BIN_DIR:$PATH" ;;
 esac
 printf '\nStart the console with:\n  %s\n\n' "$LAUNCHER"
-printf 'Default run (no arguments): starts the engine API and runs all embedded labs in sequence.\n'
-printf '  console-x              # API + lab all (binary-parser -> vite -> node-json-parse)\n'
+printf 'Background daemon: one console-x serve instance stays listening on the configured channel.\n'
+printf '  console-x              # run all embedded labs against the running daemon\n'
 printf '  console-x serve        # API server only, stays listening\n'
-printf '  console-x lab all      # same as default\n'
+printf '  console-x lab all      # same lab sequence as a client\n'
 printf '  console-x lab check    # show Node/lab prerequisites\n'
-printf '\nEngine API: http://127.0.0.1:8081\n'
+printf '\nEngine API: http://127.0.0.1:%s\n' "$CHANNEL"
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
   *) printf '\nAdd %s to your PATH to run it as "console-x":\n  export PATH="%s:$PATH"\n' "$BIN_DIR" "$BIN_DIR" ;;
 esac
 
 if [[ "${CONSOLE_X_NO_RUN:-0}" == "1" ]]; then
-  say "CONSOLE_X_NO_RUN=1 set; skipping automatic default run."
+  say "CONSOLE_X_NO_RUN=1 set; skipping automatic background start."
 else
-  say "Starting default run (console-x lab all)..."
-  exec "$LAUNCHER"
+  start_console_daemon "$SRC" "$BINARY"
 fi
